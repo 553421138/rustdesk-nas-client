@@ -92,7 +92,7 @@ jobs:
               }
               if (-not $previousId) { throw 'Previous installation did not create its device ID' }
             }
-            $installLog = Join-Path $PWD 'proof/msi-install.log'
+            $installLog = Join-Path $env:RUNNER_TEMP 'msi-install.log'
             $installer = Start-Process msiexec.exe -ArgumentList @('/i', ('"' + $files[0].FullName + '"'), '/qn', '/norestart', '/l*v', ('"' + $installLog + '"')) -Wait -PassThru
             $report.install_exit_code = $installer.ExitCode
             if ($installer.ExitCode -notin @(0, 3010)) { throw "MSI installation failed: $($installer.ExitCode)" }
@@ -120,6 +120,7 @@ jobs:
             }
             if ($report.registered) { break }
           }
+          $report.backend_sha256 = (Get-FileHash $library -Algorithm SHA256).Hash.ToLowerInvariant()
           python -X utf8 res/branding/verify_library.py $library --edition $env:VERIFY_EDITION --policy | Set-Content -Encoding utf8 proof/policy.json
           if ($LASTEXITCODE -ne 0) { throw 'Packaged library policy verification failed' }
           $report.service = @(Get-Service $internalName -ErrorAction SilentlyContinue | Select-Object Name, Status)
@@ -144,7 +145,6 @@ jobs:
         } finally {
           $report | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8 proof/result.json
           Get-Content proof/result.json
-          if (Test-Path proof/runtime.log) { Get-Content proof/runtime.log }
         }
     - name: Exercise maintenance scripts on the installed package
       if: matrix.package != 'portable'
@@ -183,11 +183,14 @@ jobs:
         $name = if ($env:VERIFY_EDITION -eq 'customer') { 'RustDeskCustomer' } else { 'RustDesk' }
         Stop-Service $name -Force -ErrorAction SilentlyContinue
         Get-Process $name -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-    - name: Save the runtime result and screenshot
+    - name: Save only structured verification results
       if: always()
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
         name: windows-${{ inputs.edition }}-${{ matrix.package }}-runtime
-        path: proof/
+        path: |
+          proof/result.json
+          proof/policy.json
+          proof/maintenance.json
         if-no-files-found: error
         retention-days: 7
