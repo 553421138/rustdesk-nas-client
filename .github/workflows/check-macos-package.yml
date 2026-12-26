@@ -51,7 +51,7 @@ jobs:
     - name: Download built DMG
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
-        name: ${{ format('RustDesk-NAS-{0}1.5.1-macOS-{1}', inputs.edition == 'customer' && 'Customer-' || '', inputs.architecture)
+        name: ${{ format('RustDesk-NAS-{0}1.5.5-macOS-{1}', inputs.edition == 'customer' && 'Customer-' || '', inputs.architecture)
           }}
         run-id: ${{ inputs.run-id }}
         github-token: ${{ github.token }}
@@ -104,7 +104,7 @@ jobs:
           branding_verified=true
         fi
         run_client() { sudo env HOME="$qa_home" XDG_CONFIG_HOME="$qa_home/.config" "$binary" "$@"; }
-        test "$(run_client --version)" = 1.5.1
+        test "$(run_client --version)" = 1.5.5
         check_option() {
           actual=$(run_client --option "$1")
           if [ "$actual" != "$2" ]; then

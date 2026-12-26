@@ -10,7 +10,7 @@ permissions:
   contents: read
   actions: read
 env:
-  VERSION: 1.5.1
+  VERSION: 1.5.5
   UPLOAD_ARTIFACT: 'true'
   APPIMAGE_ARCH: x86_64
 jobs:
@@ -48,7 +48,7 @@ jobs:
         # set-up appimage-builder
         # https://github.com/AppImage/AppImageKit/issues/1395
         sudo pip3 install "setuptools_scm<10"
-        sudo pip3 install git+https://github.com/rustdesk-org/appimage-builder.git
+        sudo pip3 install git+https://github.com/rustdesk-org/appimage-builder.git@4ea36c95c6f3e29ff3c35807c1651ba353302f21
         # run appimage-builder
         pushd appimage
         ./build-apprun.sh ${{ env.APPIMAGE_ARCH }}

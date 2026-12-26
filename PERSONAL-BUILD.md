@@ -1,6 +1,6 @@
 # 远程连接：RustDesk 自建版
 
-此源码基于官方 RustDesk 1.5.1 和该版本固定的 hbb_common 提交，已在 Rust 公共配置层内置：
+此源码基于官方 RustDesk 1.5.5 和该版本固定的 hbb_common 提交，已在 Rust 公共配置层内置：
 
 - ID 服务器：`nas.hk-beautyshop.cn:21116`
 - 中继服务器：`nas.hk-beautyshop.cn:21117`
@@ -47,7 +47,13 @@ Apple 芯片顾客版使用 `.github/workflows/customer-apple-silicon.yml`，在
 
 未配置这些 Secrets 时，上游流程生成调试签名 APK，适合临时测试。正式自用时应保留个人签名密钥的备份，避免更换签名后无法覆盖安装。
 
-## 本次“远程连接”构建与验证
+## 1.5.5 构建
+
+以 RustDesk 1.5.5 的标签与同版本 hbb_common 为基线，保留上述两种版本的身份、图标、服务器和权限。界面继续隐藏账号、服务器配置与官方更新入口，Mac 的 Control + 左右箭头留给本机切换桌面。Apple 芯片顾客版按上游使用 Flutter 3.44.9，其他包保持 Flutter 3.24.5。
+
+桌面端、Android 和 Linux 的实测结果及安装包摘要见本次交付目录。下方为旧版本变更记录，仓库中的 remote-connect-verification.json 也仅记录旧版。
+
+## 1.5.1 “远程连接”构建与验证
 
 完整端 Windows x64、Android 通用 APK、Intel Mac、Linux x64 DEB/AppImage，以及顾客版 Windows x64、Intel Mac、Apple 芯片 Mac 均已重新构建并核验，共八个分发文件。所有包使用新的墨蓝双窗口图标；显示名为“远程连接”或“远程连接（顾客版）”，账号和在线地址簿入口关闭。
 

@@ -5,10 +5,10 @@ permissions:
   contents: read
 env:
   MAC_RUST_VERSION: '1.81'
-  FLUTTER_VERSION: 3.24.5
+  FLUTTER_VERSION: 3.44.9
   VCPKG_BINARY_SOURCES: clear;x-gha,readwrite
   VCPKG_COMMIT_ID: 9e593bb18ea69cc5095e012465dcd675a822ed0d
-  VERSION: 1.5.1
+  VERSION: 1.5.5
   UPLOAD_ARTIFACT: 'true'
   PUBLISH_UPDATE_METADATA: 'false'
   RUSTDESK_NAS_DISPLAY_NAME: 远程连接
@@ -16,6 +16,8 @@ env:
 jobs:
   generate-bridge:
     uses: ./.github/workflows/bridge.yml
+    with:
+      apple-silicon: true
   build-for-macOS:
     name: ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
@@ -70,12 +72,8 @@ jobs:
         channel: stable
         flutter-version: ${{ env.FLUTTER_VERSION }}
         architecture: arm64
-    - name: Patch flutter
-      run: |
-        cd $(dirname $(dirname $(which flutter)))
-        if [[ "3.24.5" == ${{env.FLUTTER_VERSION}} ]]; then
-          git apply ${{ github.workspace }}/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
-        fi
+    - name: Keep CocoaPods for Flutter 3.44
+      run: flutter config --no-enable-swift-package-manager
     - name: Workaround for flutter issue
       shell: bash
       run: |
@@ -83,6 +81,13 @@ jobs:
         # https://github.com/flutter/flutter/issues/133533
         sed -i -e 's/_setFramesEnabledState(false);/\/\/_setFramesEnabledState(false);/g' ../packages/flutter/lib/src/scheduler/binding.dart
         grep -n '_setFramesEnabledState(false);' ../packages/flutter/lib/src/scheduler/binding.dart
+    - name: Apply the Flutter 3.44 compatibility patches and lockfile
+      shell: bash
+      run: |
+        brew install gnu-sed
+        export PATH="$(brew --prefix gnu-sed)/libexec/gnubin:$PATH"
+        bash .github/patches/apply_flutter_3.44_source_patches.sh
+        cd flutter && flutter pub get --enforce-lockfile
     - name: Install Rust toolchain
       uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
       with:
@@ -95,7 +100,7 @@ jobs:
     - name: Restore bridge files
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
-        name: bridge-artifact
+        name: bridge-artifact-flutter-3.44
         path: ./
     - name: Setup vcpkg with Github Actions binary cache
       uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2

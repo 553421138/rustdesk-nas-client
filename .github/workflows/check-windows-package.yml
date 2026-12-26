@@ -40,7 +40,7 @@ jobs:
     - name: Download the distributed Windows binaries
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
-        name: ${{ format('RustDesk-NAS-{0}1.5.1-Windows-x86_64', inputs.edition == 'customer' && 'Customer-' || '') }}
+        name: ${{ format('RustDesk-NAS-{0}1.5.5-Windows-x86_64', inputs.edition == 'customer' && 'Customer-' || '') }}
         run-id: ${{ inputs.run-id }}
         github-token: ${{ github.token }}
         path: packages
@@ -49,7 +49,7 @@ jobs:
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
         name: ${{ format('RustDesk-NAS-{0}1.5.1-Windows-x86_64', inputs.edition == 'customer' && 'Customer-' || '') }}
-        run-id: ${{ inputs.edition == 'customer' && '42584685346' || '42583324215' }}
+        run-id: ${{ inputs.edition == 'customer' && '51916401173' || '51916405360' }}
         github-token: ${{ github.token }}
         path: previous
     - name: Launch the package and check real server registration
@@ -71,7 +71,7 @@ jobs:
           if ($files.Count -ne 1) { throw "Expected exactly one $extension package" }
           $report.package_sha256 = (Get-FileHash $files[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($env:VERIFY_PACKAGE -eq 'portable') {
-            $binary = Join-Path $PWD "RemoteConnect-$label-1.5.1-Windows-x64.exe"
+            $binary = Join-Path $PWD "RemoteConnect-$label-1.5.5-Windows-x64.exe"
             Copy-Item $files[0].FullName $binary
             Start-Process -FilePath $binary -WorkingDirectory $PWD | Out-Null
           } else {
@@ -123,7 +123,7 @@ jobs:
           python -X utf8 res/branding/verify_library.py $library --edition $env:VERIFY_EDITION --policy | Set-Content -Encoding utf8 proof/policy.json
           if ($LASTEXITCODE -ne 0) { throw 'Packaged library policy verification failed' }
           $report.service = @(Get-Service $internalName -ErrorAction SilentlyContinue | Select-Object Name, Status)
-          $report.processes = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(RustDesk|RemoteConnect)' } | Select-Object Name, ProcessId, ParentProcessId, CommandLine)
+          $report.processes = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(RustDesk|RemoteConnect)' } | Select-Object Name, ProcessId, ParentProcessId)
           $report.config_files = @()
           $report.config_roots = $configRoots
           $diagnostics = @()
@@ -134,17 +134,7 @@ jobs:
               $diagnostics += @(Get-Content $log.FullName | Select-String 'ERROR|WARN|server not started|try start server|ipc|rendezvous|start udp|start tcp|Latency|register_pk|UUID_MISMATCH' | Select-Object -Last 60 | ForEach-Object { $_.Line })
             }
           }
-          $diagnostics | Set-Content -Encoding utf8 proof/runtime.log
           $report.latency_reply_seen = [bool]($diagnostics -match 'Latency of nas.hk-beautyshop.cn')
-          Add-Type -AssemblyName System.Windows.Forms
-          Add-Type -AssemblyName System.Drawing
-          $bounds = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
-          $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-          $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
-          $bitmap.Save((Join-Path $PWD 'proof/desktop.png'))
-          $graphics.Dispose()
-          $bitmap.Dispose()
           if (-not $report.registered) { throw 'The packaged Windows app did not register with the configured ID server' }
           if ($env:VERIFY_PACKAGE -eq 'upgrade') {
             $currentId = [regex]::Match((Get-Content $oldConfig -Raw), $identityPattern).Value
