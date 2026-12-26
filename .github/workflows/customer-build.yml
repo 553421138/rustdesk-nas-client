@@ -431,13 +431,16 @@ jobs:
         popd
     - name: Install build runtime
       run: |
-        brew install llvm create-dmg
-        # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
-        if command -v pkg-config &>/dev/null; then
-            echo "pkg-config is already installed"
-        else
-            brew install pkg-config
-        fi
+        # Intel Homebrew may have to build LLVM from source. Xcode already supplies libclang.
+        clang_lib="$(dirname "$(xcrun --find clang)")/../lib"
+        test -f "$clang_lib/libclang.dylib"
+        echo "LIBCLANG_PATH=$clang_lib" >> "$GITHUB_ENV"
+        command -v pkg-config || brew install pkg-config
+        curl -fsSL --retry 4 https://codeload.github.com/create-dmg/create-dmg/tar.gz/a2b71d0fda6d0df2a86dc7f67082d4d73e84c59f -o "$RUNNER_TEMP/create-dmg.tar.gz"
+        echo "36577b966f16c12dd78d5bb5107c2ae3d069b044226b6ebbffa6a434ce142d0a  $RUNNER_TEMP/create-dmg.tar.gz" | shasum -a 256 -c -
+        mkdir "$RUNNER_TEMP/create-dmg"
+        tar -xzf "$RUNNER_TEMP/create-dmg.tar.gz" -C "$RUNNER_TEMP/create-dmg" --strip-components=1
+        echo "$RUNNER_TEMP/create-dmg" >> "$GITHUB_PATH"
     - name: Install NASM
       run: |
         # Install NASM 2.16.x from official release.
@@ -445,6 +448,7 @@ jobs:
         # NASM 3.x is a complete rewrite with incompatible CLI options and removed features.
         # aom and other multimedia libraries require NASM 2.x for x86/x86_64 assembly.
         wget https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
+        echo "0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75  nasm-2.16.03-macosx.zip" | shasum -a 256 -c -
         unzip nasm-2.16.03-macosx.zip
         sudo cp nasm-2.16.03/nasm /usr/local/bin/nasm
         nasm --version
