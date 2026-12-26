@@ -7,6 +7,11 @@ name: Build personal RustDesk NAS clients
         required: false
         type: boolean
         default: false
+      linux-only:
+        description: Rebuild only Linux packages including AppImage
+        required: false
+        type: boolean
+        default: false
       windows-only:
         description: Rebuild only the Windows operator edition
         required: false
@@ -41,7 +46,7 @@ jobs:
   generate-bridge:
     uses: ./.github/workflows/bridge.yml
   build-RustDeskTempTopMostWindow:
-    if: ${{ inputs.mac-only != true }}
+    if: ${{ inputs.mac-only != true && inputs.linux-only != true }}
     uses: ./.github/workflows/third-party-RustDeskTempTopMostWindow.yml
     strategy:
       fail-fast: false
@@ -56,7 +61,7 @@ jobs:
       platform: ${{ matrix.job.platform }}
       target_version: Windows10
   build-for-windows-flutter:
-    if: ${{ inputs.mac-only != true }}
+    if: ${{ inputs.mac-only != true && inputs.linux-only != true }}
     name: ${{ matrix.job.target }}
     needs:
     - build-RustDeskTempTopMostWindow
@@ -598,9 +603,9 @@ jobs:
         retention-days: 7
       if: env.UPLOAD_ARTIFACT == 'true' && env.PUBLISH_UPDATE_METADATA != 'true'
     timeout-minutes: 180
-    if: ${{ inputs.windows-only != true }}
+    if: ${{ inputs.windows-only != true && inputs.linux-only != true }}
   build-rustdesk-android:
-    if: ${{ inputs.mac-only != true && inputs.windows-only != true }}
+    if: ${{ inputs.mac-only != true && inputs.linux-only != true && inputs.windows-only != true }}
     needs:
     - generate-bridge
     name: build rustdesk android apk ${{ matrix.job.target }}
@@ -865,7 +870,7 @@ jobs:
       if: env.ANDROID_SIGNING_KEY == null && env.UPLOAD_ARTIFACT == 'true'
     timeout-minutes: 180
   build-rustdesk-android-universal:
-    if: ${{ inputs.mac-only != true && inputs.windows-only != true }}
+    if: ${{ inputs.mac-only != true && inputs.linux-only != true && inputs.windows-only != true }}
     needs:
     - build-rustdesk-android
     name: build rustdesk android universal apk
@@ -1141,6 +1146,23 @@ jobs:
       with:
         name: bridge-artifact
         path: ./
+    # The container's meson is too old to build libdrmtap, so build it here from the pin in
+    # build.py and hand the .so to the container below via DRMTAP_PREBUILT_DIR.
+    - name: Build libdrmtap
+      if: matrix.job.arch == 'x86_64' || env.UPLOAD_ARTIFACT == 'true'
+      run: |
+        sudo apt-get install -y meson ninja-build pkg-config \
+          libdrm-dev libegl1-mesa-dev libgles2-mesa-dev
+        python3 - <<'PY'
+        import importlib.util, sys
+        spec = importlib.util.spec_from_file_location("b", "build.py")
+        b = importlib.util.module_from_spec(spec)
+        sys.argv = ["build.py"]
+        spec.loader.exec_module(b)
+        print(f"::notice::built {b.build_libdrmtap_so()}")
+        PY
+      shell: bash
+
     - uses: rustdesk-org/run-on-arch-action@d3fcfbb632b84cf7f6bc772bfaaa2c2f4f8789a8
       name: Build rustdesk
       id: vcpkg
@@ -1203,6 +1225,7 @@ jobs:
           pushd /opt
           # do not use rustup, because memory overflow in qemu
           wget -O rust.tar.gz https://static.rust-lang.org/dist/rust-${{env.RUST_TOOLCHAIN_VERSION}}-${{ matrix.job.target }}.tar.gz
+          echo "473978b6f8ff216389f9e89315211c6b683cf95a966196e7914b46e8cf0d74f6  rust.tar.gz" | sha256sum -c -
           tar -zxvf rust.tar.gz > /dev/null && rm rust.tar.gz
           cd rust-${{env.RUST_TOOLCHAIN_VERSION}}-${{ matrix.job.target }} && ./install.sh
           rm -rf rust-${{env.RUST_TOOLCHAIN_VERSION}}-${{ matrix.job.target }}
@@ -1216,6 +1239,7 @@ jobs:
           # start build
           pushd /workspace
           export VCPKG_ROOT=/opt/artifacts/vcpkg
+          export DRMTAP_PREBUILT_DIR=/workspace/third_party/libdrmtap/build-pkg
           export RUSTDESK_NAS_DISPLAY_NAME="${{ env.RUSTDESK_NAS_DISPLAY_NAME }}"
           if [[ "${{ matrix.job.arch }}" == "aarch64" ]]; then
             export JOBS="--jobs 3"
@@ -1223,7 +1247,7 @@ jobs:
             export JOBS=""
           fi
           echo $JOBS
-          cargo build --locked --lib $JOBS --features hwcodec,flutter,unix-file-copy-paste --release
+          cargo build --locked --lib $JOBS --features hwcodec,flutter,unix-file-copy-paste,drm,drm-wake --release
           rm -rf target/release/deps target/release/build
           rm -rf ~/.cargo
 
@@ -1312,6 +1336,16 @@ jobs:
           for name in rustdesk*??.rpm; do
               mv "$name" /workspace/"${name%%.rpm}-suse.rpm"
           done
+    - name: Verify libdrmtap and the packaged Linux backend
+      shell: bash
+      run: |
+        set -euo pipefail
+        deb=(rustdesk-*-${{ matrix.job.arch }}.deb)
+        test "${#deb[@]}" = 1
+        dpkg-deb -x "${deb[0]}" "$RUNNER_TEMP/deb"
+        tap="$RUNNER_TEMP/deb/usr/lib/rustdesk/libdrmtap.so.0"
+        test -L "$tap" && test -f "$tap" || exit 1
+        grep -qF /usr/lib/rustdesk/libdrmtap.so.0 "$RUNNER_TEMP/deb/usr/share/rustdesk/lib/librustdesk.so"
     - name: Collect personal build packages
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
