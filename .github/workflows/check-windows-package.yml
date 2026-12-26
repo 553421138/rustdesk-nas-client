@@ -49,7 +49,7 @@ jobs:
       uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
       with:
         name: ${{ format('RustDesk-NAS-{0}1.5.1-Windows-x86_64', inputs.edition == 'customer' && 'Customer-' || '') }}
-        run-id: ${{ inputs.edition == 'customer' && '51916401173' || '51916405360' }}
+        run-id: ${{ inputs.edition == 'customer' && '51917392473' || '51917403002' }}
         github-token: ${{ github.token }}
         path: previous
     - name: Launch the package and check real server registration

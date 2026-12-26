@@ -92,7 +92,27 @@ jobs:
       uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
       with:
         version: ${{ env.LLVM_VERSION }}
+    - name: Install the pinned Windows x64 Flutter SDK
+      if: ${{ matrix.job.arch == 'x86_64' }}
+      shell: pwsh
+      run: |
+        $archive = "$env:RUNNER_TEMP/flutter.zip"
+        $url = "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$($env:FLUTTER_VERSION)-stable.zip"
+        curl.exe --fail --location --retry 4 -o $archive $url
+        if ($LASTEXITCODE -ne 0) { throw 'Flutter SDK download failed' }
+        if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'b8a7485acd3c6fb23a76b7ac09f89e8d93d62fbff7147c6f5f8c5686d949eeac') {
+          throw 'Flutter SDK checksum mismatch'
+        }
+        7z x -y $archive "-o$env:RUNNER_TEMP/flutter-sdk" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot unpack Flutter SDK' }
+        $root = "$env:RUNNER_TEMP/flutter-sdk/flutter"
+        if (-not (Test-Path "$root/bin/flutter.bat")) { throw 'Flutter SDK missing' }
+        "FLUTTER_ROOT=$root" >> $env:GITHUB_ENV
+        "PUB_CACHE=$root/.pub-cache" >> $env:GITHUB_ENV
+        "$root/bin" >> $env:GITHUB_PATH
+        "$root/bin/cache/dart-sdk/bin" >> $env:GITHUB_PATH
     - name: Install flutter
+      if: ${{ matrix.job.arch == 'aarch64' }}
       id: flutter
       uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
       with:
@@ -130,9 +150,11 @@ jobs:
       run: |
         flutter doctor -v
         flutter precache --windows
-        Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
+        curl.exe -fL --retry 4 https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -o windows-x64-release.zip
+        if ($LASTEXITCODE -ne 0) { throw 'Flutter engine download failed' }
+        if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'Flutter engine checksum mismatch' }
         Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
-        mv -Force windows-x64-release/*  C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+        mv -Force windows-x64-release/*  "$env:FLUTTER_ROOT/bin/cache/artifacts/engine/windows-x64-release/"
     - name: Patch flutter
       if: ${{ matrix.job.arch == 'x86_64' }}
       shell: bash
